@@ -1,0 +1,27 @@
+Mock OpenAI API 测试命令指南
+
+启动服务：
+python app.py
+
+使用curl手动测试API的命令：
+
+1. 获取可用模型列表：
+curl http://localhost:5000/v1/models
+
+2. 发送非流式文本完成请求：
+curl -X POST http://localhost:5000/v1/completions -H "Content-Type: application/json" -d '{"model": "gpt-3.5-turbo-instruct", "prompt": "Hello!", "max_tokens": 50}'
+
+3. 发送流式文本完成请求：
+curl -X POST http://localhost:5000/v1/completions -H "Content-Type: application/json" -d '{"model": "gpt-3.5-turbo-instruct", "prompt": "Explain AI in simple terms", "stream": true}'
+
+4. 测试参数控制（例如temperature）：
+curl -X POST http://localhost:5000/v1/completions -H "Content-Type: application/json" -d '{"model": "gpt-3.5-turbo-instruct", "prompt": "Write a short poem", "temperature": 0.9}'
+
+5. 测试生成多个响应（n参数）：
+curl -X POST http://localhost:5000/v1/completions -H "Content-Type: application/json" -d '{"model": "gpt-3.5-turbo-instruct", "prompt": "Tell me a joke", "n": 3}'
+
+6. 测试错误处理（无效模型）：
+curl -X POST http://localhost:5000/v1/completions -H "Content-Type: application/json" -d '{"model": "invalid-model", "prompt": "Hello"}'
+
+使用Python客户端测试：
+python client_example.py
