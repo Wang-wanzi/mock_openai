@@ -1,6 +1,7 @@
 import os
 import json
 import random
+import os
 from typing import Dict, Any, Optional
 import hashlib
 
@@ -22,6 +23,12 @@ class MockDataHandler:
         Returns:
             模拟的响应文本，如果没有找到匹配的响应则返回None
         """
+        # 尝试使用新的jsonl格式数据
+        jsonl_data = self.get_jsonl_response(prompt, model)
+        if jsonl_data and 'response' in jsonl_data:
+            return jsonl_data['response']
+            
+        # 如果没有找到匹配的jsonl数据，回退到旧的实现
         # 生成提示的哈希值，用于作为文件名
         prompt_hash = self._get_prompt_hash(prompt)
         model_dir = os.path.join(self.data_dir, model)
@@ -49,6 +56,70 @@ class MockDataHandler:
                     if random_response:
                         return random.choice(responses)
                     return responses[0]
+        
+        return None
+        
+    def get_jsonl_response(self, message: str, model: str, data_file: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """
+        从jsonl文件中获取匹配message的响应数据
+        
+        Args:
+            message: 用户输入的消息
+            model: 使用的模型
+            data_file: 可选的指定数据文件路径，若提供则使用该文件
+            
+        Returns:
+            包含response、reasoning、usage等的字典，如果没有找到匹配的响应则返回None
+        """
+        # 如果提供了特定的数据文件路径，使用它；否则使用基于模型名的默认文件
+        if data_file:
+            if not os.path.exists(data_file):
+                return None
+            jsonl_file = data_file
+        else:
+            jsonl_file = os.path.join(self.data_dir, f"{model}.jsonl")
+        
+        if not os.path.exists(jsonl_file):
+            return None
+        
+        matched_data = []
+        
+        try:
+            with open(jsonl_file, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    
+                    try:
+                        data = json.loads(line)
+                        # 检查message是否匹配
+                        if 'message' in data and data['message'] == message:
+                            matched_data.append(data)
+                    except json.JSONDecodeError:
+                        continue
+            
+            # 如果找到匹配的数据，随机返回一个
+            if matched_data:
+                return random.choice(matched_data)
+            
+            # 如果没有精确匹配，尝试返回随机数据
+            if os.path.exists(jsonl_file):
+                all_data = []
+                with open(jsonl_file, 'r', encoding='utf-8') as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            all_data.append(json.loads(line))
+                        except json.JSONDecodeError:
+                            continue
+                
+                if all_data:
+                    return random.choice(all_data)
+        except Exception:
+            pass
         
         return None
     

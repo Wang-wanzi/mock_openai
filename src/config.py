@@ -1,7 +1,7 @@
 # 配置文件
 
 # 可用的模型列表
-AVAILABLE_MODELS = ["gpt-3.5-turbo-instruct", "text-davinci-003", "text-davinci-002"]
+AVAILABLE_MODELS = ["gpt-3.5-turbo-instruct", "text-davinci-003", "text-davinci-002", "gpt-3.5-turbo", "gpt-4"]
 
 # 服务配置
 SERVER_HOST = '0.0.0.0'

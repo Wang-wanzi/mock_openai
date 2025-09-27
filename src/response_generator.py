@@ -1,5 +1,6 @@
 import time
 import uuid
+import time
 from typing import Dict, Any, List
 from src.mock_data_handler import MockDataHandler
 
@@ -30,12 +31,18 @@ class ResponseGenerator:
         total_completion_tokens = 0
         
         for i in range(n):
-            # 尝试从mock数据中获取响应
-            response_text = self.mock_data_handler.get_response(prompt, model, random_response)
+            # 尝试从jsonl数据中获取完整响应数据（包括reasoning）
+            jsonl_data = self.mock_data_handler.get_jsonl_response(prompt, model)
             
-            # 如果没有找到mock数据，生成默认响应
-            if not response_text:
-                response_text = self._generate_default_response(prompt, model)
+            if jsonl_data and 'response' in jsonl_data:
+                response_text = jsonl_data['response']
+            else:
+                # 尝试从mock数据中获取响应
+                response_text = self.mock_data_handler.get_response(prompt, model, random_response)
+                
+                # 如果没有找到mock数据，生成默认响应
+                if not response_text:
+                    response_text = self._generate_default_response(prompt, model)
             
             # 应用max_tokens限制
             if max_tokens > 0:
@@ -61,16 +68,32 @@ class ResponseGenerator:
             completion_tokens = len(response_text.split())
             total_completion_tokens += completion_tokens
             
-            choices.append({
+            # 创建choice对象
+            choice = {
                 "text": response_text,
                 "index": i,
                 "logprobs": None,
                 "finish_reason": "length" if len(response_text.split()) >= max_tokens else "stop"
-            })
+            }
+            
+            # 如果有reasoning字段且不为空，则添加到choice中
+            if jsonl_data and 'reasoning' in jsonl_data and jsonl_data['reasoning']:
+                choice['reasoning'] = jsonl_data['reasoning']
+            
+            choices.append(choice)
         
         # 构造最终响应
         prompt_tokens = len(prompt.split())  # 简单地将每个单词视为一个token
         total_tokens = prompt_tokens + total_completion_tokens
+        
+        # 如果有usage字段，使用它，否则创建默认的
+        usage = jsonl_data.get('usage', {})
+        if not usage:
+            usage = {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": total_completion_tokens,
+                "total_tokens": total_tokens
+            }
         
         return {
             "id": f"cmpl-{uuid.uuid4().hex[:20]}",
@@ -78,11 +101,7 @@ class ResponseGenerator:
             "created": int(time.time()),
             "model": model,
             "choices": choices,
-            "usage": {
-                "prompt_tokens": prompt_tokens,
-                "completion_tokens": total_completion_tokens,
-                "total_tokens": total_tokens
-            }
+            "usage": usage
         }
     
     def generate_streaming_chunks(self, prompt: str, model: str, **kwargs) -> List[Dict[str, Any]]:
